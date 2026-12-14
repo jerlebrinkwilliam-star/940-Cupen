@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>940-cupen</title>
-<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. En livetavla där åk startas och stoppas, alla röstar 1–10 på stil, stuk, snöplym och ljud, och poängen räknas ihop per deltävling och för hela cupen med ett vandringspris. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
+<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. En livetavla där åk startas och stoppas, alla röstar 1–10 på stil, stuk, snöplym och ljud, och poängen räknas ihop per deltävling och för hela cupen med ett vandringspris. En tippning där alla gissar vinnare och vem som kör fast först, låst när tävlingen startar. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -156,6 +156,8 @@ table.st2{width:100%;border-collapse:collapse}
 .trophy{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
 .trophy svg{width:120px;height:auto}
 .trophy .nk{font:800 30px/1 "Saira Condensed",sans-serif;color:#ffd200}
+.tl{display:grid;gap:4px;margin-top:10px;color:var(--mute);font-size:14px}.tl select{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+#tipAdm:empty{display:none!important}
 #whoDlg form{display:grid;gap:12px}
 #whoDlg select,#whoDlg input{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;font-size:16px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -217,7 +219,15 @@ table.st2{width:100%;border-collapse:collapse}
     <div class="box"><h3>Cupen totalt</h3><div id="cup"></div></div>
     <p class="note">Poäng per åk: snittet av stil, stuk, snöplym och ljud, plus poäng per nerkörd plogpinne. Förarens bästa åk räknas. Placeringen ger 10, 7, 5, 3 och därefter 1 cuppoäng.</p>
   </section>
-  <section data-view="tippning"><h1>Tippningen</h1><div class="soon">Kommer i del 4.</div></section>
+  <section data-view="tippning">
+    <h1>Tippningen</h1>
+    <p class="lead">Gissa vem som vinner och vem som kör fast först. Det handlar bara om ära och skämtpoäng, inga pengar.</p>
+    <div class="chips" id="tipChips"></div>
+    <div class="box" id="tipForm"></div>
+    <div class="box onlyadminb" id="tipAdm" style="empty-cells:hide"></div>
+    <div class="box"><h3>Allas tips</h3><div id="tipList"></div></div>
+    <div class="box"><h3>Tipsligan</h3><div id="tipLiga"></div></div>
+  </section>
   <section data-view="shame"><h1>Hall of Shame</h1><div class="soon">Kommer i del 5.</div></section>
 </main>
 <nav id="nav"></nav>
@@ -264,7 +274,7 @@ function status(t){$('status').textContent=t||'';$('status').classList.toggle('o
 
 /* ---------- Databas ---------- */
 const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
-const db={grenar:[],regler:[],hist:[],folk:[],deltavlingar:[],ak:[],roster:[],installningar:[]};
+const db={grenar:[],regler:[],hist:[],folk:[],deltavlingar:[],ak:[],roster:[],installningar:[],tips:[]};
 const Q={
   grenar:()=>sb.from('grenar').select('*').order('sort'),
   regler:()=>sb.from('regler').select('*').order('sort'),
@@ -273,7 +283,8 @@ const Q={
   deltavlingar:()=>sb.from('deltavlingar').select('*').order('sort'),
   ak:()=>sb.from('ak').select('*').order('sort'),
   roster:()=>sb.from('roster').select('*'),
-  installningar:()=>sb.from('installningar').select('*')
+  installningar:()=>sb.from('installningar').select('*'),
+  tips:()=>sb.from('tips').select('*').order('skapad')
 };
 const KEYOF={snurr:'hist'};
 async function load(t){
@@ -281,7 +292,7 @@ async function load(t){
   if(error)throw error;
   db[KEYOF[t]||t]=data;
 }
-function renderAll(){renderLists();drawWheel();renderCards();renderTavla()}
+function renderAll(){renderLists();drawWheel();renderCards();renderTavla();renderTips()}
 let pend=new Set(),pt;
 function queue(t){if(!Q[t])return;pend.add(t);clearTimeout(pt);pt=setTimeout(async()=>{const ts=[...pend];pend.clear();
   try{await Promise.all(ts.map(load));renderAll()}catch(e){console.error(e)}},250)}
@@ -298,7 +309,7 @@ async function start(){
 let kod='';try{kod=sessionStorage.getItem('c940kod')||''}catch(e){}
 let admin=!!kod;
 function setAdmin(v,k){admin=v;kod=v?(k||kod):'';try{v?sessionStorage.setItem('c940kod',kod):sessionStorage.removeItem('c940kod')}catch(e){}
-  document.body.classList.toggle('admin',v);if(typeof renderTavla==='function'&&setAdmin.ready)renderTavla();$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
+  document.body.classList.toggle('admin',v);if(setAdmin.ready){renderTavla();renderTips()}$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
 $('adminBtn').onclick=()=>{if(admin){setAdmin(false);toast('Utloggad som arrangör');return}$('msg').textContent='';$('code').value='';$('dlg').showModal();$('code').focus()};
 $('cancel').onclick=()=>$('dlg').close();
 $('dlgForm').onsubmit=async e=>{e.preventDefault();const k=$('code').value.trim();$('msg').textContent='Kollar…';
@@ -601,6 +612,49 @@ document.querySelector('[data-view="tavlan"]').addEventListener('change',async e
   if(e.target.closest('#startBox')){const n=document.getElementById('nSel');if(n)n.textContent=document.querySelectorAll('#startBox input:checked').length;return}
   if(e.target.dataset.x!=='status'||!admin)return;const dt=db.deltavlingar.find(d=>d.id===curDt);
   try{await spara('deltavlingar',{...dt,status:e.target.value});await reload('deltavlingar')}catch(err){}
+});
+
+/* ---------- Tippningen ---------- */
+const TIP_V=3,TIP_F=2;
+function tipResult(d){const st=standings(d.id);return{vinn:d.status==='klar'?st.filter(r=>r.pl===1).map(r=>r.id):[],fast:d.fast_forst||null}}
+function tipPoints(t,d){const r=tipResult(d);let p=0;if(t.vinnare&&r.vinn.includes(t.vinnare))p+=TIP_V;if(t.fastkorare&&t.fastkorare===r.fast)p+=TIP_F;return p}
+function renderTips(){
+  pickDt();
+  $('tipChips').innerHTML=db.deltavlingar.map(d=>`<button data-dt="${esc(d.id)}" class="${d.id===curDt?'cur':''}">${esc(d.namn)} <span class="pill ${esc(d.status)}">${d.status==='oppen'?'Öppen':'Låst'}</span></button>`).join('');
+  const dt=db.deltavlingar.find(d=>d.id===curDt);
+  const forare=db.folk.filter(p=>p.typ==='forare');
+  const opts=(sel)=>'<option value="">Välj förare…</option>'+forare.map(p=>`<option value="${esc(p.id)}" ${sel===p.id?'selected':''}>${esc(p.smek||p.namn)}</option>`).join('');
+  const vid=voterId();const mine=dt&&db.tips.find(t=>t.deltavling_id===dt.id&&t.voter===vid);
+  $('tipForm').innerHTML=!dt?'<p class="meta">Ingen deltävling än.</p>':dt.status!=='oppen'?`<p class="meta" style="margin:0">Tippningen för ${esc(dt.namn)} är låst sedan tävlingen startade.${mine?' Ditt tips står i listan nedan.':''}</p>`:
+    !me?`<p class="meta">Välj vem du är först, så vet vi vems tips det är.</p><button class="btn" data-t="who" type="button">Välj vem du är</button>`:
+    `<h3>Ditt tips, ${esc(meName())}</h3>
+     <label class="tl">Vem vinner ${esc(dt.namn)}?<select id="tipV">${opts(mine?.vinnare)}</select></label>
+     <label class="tl">Vem kör fast först?<select id="tipF">${opts(mine?.fastkorare)}</select></label>
+     <div class="ctl"><button class="btn" data-t="save" type="button" style="flex:1">${mine?'Uppdatera tips':'Spara tips'}</button></div>
+     <p class="meta">Du kan ändra ditt tips tills arrangören startar deltävlingen. Rätt vinnare ger ${TIP_V} skämtpoäng och rätt fastkörare ${TIP_F}.</p>`;
+  const r=dt?tipResult(dt):{vinn:[],fast:null};
+  $('tipAdm').innerHTML=admin&&dt&&dt.status!=='oppen'?`<label class="tl">Vem körde fast först?<select id="fastSel">${opts(dt.fast_forst)}</select></label>`:'';
+  const list=dt?db.tips.filter(t=>t.deltavling_id===dt.id):[];
+  $('tipList').innerHTML=list.length?`<table class="st2"><tr><th>Namn</th><th>Vinnare</th><th>Kör fast</th>${dt.status==='klar'?'<th class="num">Poäng</th>':''}</tr>${list.map(t=>`<tr><td>${esc(t.namn)}</td>
+     <td>${t.vinnare?esc(folkName(t.vinnare)):'–'}${r.vinn.length&&t.vinnare?(r.vinn.includes(t.vinnare)?' ✓':' ✗'):''}</td>
+     <td>${t.fastkorare?esc(folkName(t.fastkorare)):'–'}${r.fast&&t.fastkorare?(t.fastkorare===r.fast?' ✓':' ✗'):''}</td>
+     ${dt.status==='klar'?`<td class="num p">${tipPoints(t,dt)}</td>`:''}</tr>`).join('')}</table>`:'<p class="meta">Inga tips än.</p>';
+  if(dt&&(r.vinn.length||r.fast))$('tipList').insertAdjacentHTML('afterbegin',`<p class="meta" style="margin-top:0">${r.vinn.length?'Vinnare: <b>'+r.vinn.map(id=>esc(folkName(id))).join(' & ')+'</b>. ':''}${r.fast?'Körde fast först: <b>'+esc(folkName(r.fast))+'</b>.':''}</p>`);
+  const tot={};db.tips.forEach(t=>{const d=db.deltavlingar.find(x=>x.id===t.deltavling_id);if(!d)return;const k=t.voter;tot[k]=tot[k]||{namn:t.namn,p:0};tot[k].namn=t.namn;tot[k].p+=tipPoints(t,d)});
+  const rows=Object.values(tot).sort((a,b)=>b.p-a.p);
+  $('tipLiga').innerHTML=rows.some(x=>x.p)?`<table class="st2">${rows.map((x,i)=>`<tr class="${i===0?'top':''}"><td class="pl">${i+1}</td><td>${esc(x.namn)}</td><td class="num p">${x.p}</td></tr>`).join('')}</table>`:'<p class="meta">Inga skämtpoäng utdelade än.</p>';
+}
+$('tipChips').onclick=e=>{const b=e.target.closest('[data-dt]');if(!b)return;curDt=b.dataset.dt;renderAll()};
+document.querySelector('[data-view="tippning"]').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-t]');if(!b)return;
+  if(b.dataset.t==='who')return openWho();
+  if(b.dataset.t==='save'){const v=$('tipV').value||null,f=$('tipF').value||null;if(!v&&!f)return toast('Välj minst en förare');
+    b.disabled=true;const {error}=await sb.rpc('tippa',{deltavling_id:curDt,voter:voterId(),namn:meName(),vinnare:v,fastkorare:f});b.disabled=false;
+    if(error)return toast(error.message);toast('Tips sparat');reload('tips')}
+});
+document.querySelector('[data-view="tippning"]').addEventListener('change',async e=>{
+  if(e.target.id!=='fastSel'||!admin)return;const dt=db.deltavlingar.find(d=>d.id===curDt);
+  try{await spara('deltavlingar',{...dt,fast_forst:e.target.value||null});await reload('deltavlingar');toast('Sparat')}catch(err){}
 });
 
 /* ---------- Snö ---------- */

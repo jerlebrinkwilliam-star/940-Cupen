@@ -78,6 +78,9 @@ create table if not exists installningar(
 
 create table if not exists hemlig(kod_hash text not null);
 
+-- Del 4: vem körde fast först (tillagd i efterhand)
+alter table deltavlingar add column if not exists fast_forst uuid references folk on delete set null;
+
 -- ========== Läsrätt för alla, skrivrätt via funktioner ==========
 do $$ declare t text; begin
   foreach t in array array['grenar','regler','snurr','folk','deltavlingar','ak','roster','tips','shame','shame_roster','installningar','hemlig'] loop

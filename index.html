@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>940-cupen</title>
-<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. En livetavla där åk startas och stoppas, alla röstar 1–10 på stil, stuk, snöplym och ljud, och poängen räknas ihop per deltävling och för hela cupen med ett vandringspris. En tippning där alla gissar vinnare och vem som kör fast först, låst när tävlingen startar. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
+<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. En livetavla där åk startas och stoppas, alla röstar 1–10 på stil, stuk, snöplym och ljud, och poängen räknas ihop per deltävling och för hela cupen med ett vandringspris. En tippning där alla gissar vinnare och vem som kör fast först, låst när tävlingen startar. En Hall of Shame där alla laddar upp bilder på snurrar och röstar fram veckans värsta. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -158,6 +158,15 @@ table.st2{width:100%;border-collapse:collapse}
 .trophy .nk{font:800 30px/1 "Saira Condensed",sans-serif;color:#ffd200}
 .tl{display:grid;gap:4px;margin-top:10px;color:var(--mute);font-size:14px}.tl select{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
 #tipAdm:empty{display:none!important}
+.tl input{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;font-size:16px}
+#shPrev img{max-width:100%;max-height:260px;border-radius:10px;margin-top:10px;display:block}
+.shgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));margin-top:14px}
+.sh{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.sh img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#111}
+.sh figcaption{padding:10px 12px 12px;display:grid;gap:3px}
+.sh small{color:var(--mute)}
+.sh.crown{border:2px solid #ffd200}
+.sh.crown img{aspect-ratio:auto;max-height:420px;object-fit:contain}
 #whoDlg form{display:grid;gap:12px}
 #whoDlg select,#whoDlg input{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;font-size:16px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -228,7 +237,19 @@ table.st2{width:100%;border-collapse:collapse}
     <div class="box"><h3>Allas tips</h3><div id="tipList"></div></div>
     <div class="box"><h3>Tipsligan</h3><div id="tipLiga"></div></div>
   </section>
-  <section data-view="shame"><h1>Hall of Shame</h1><div class="soon">Kommer i del 5.</div></section>
+  <section data-view="shame">
+    <h1>Hall of Shame</h1>
+    <p class="lead">Snurrar, fastkörningar och allmän skam. Ladda upp och rösta fram veckans värsta.</p>
+    <div class="box"><h3>Veckans värsta</h3><div id="shTop"></div></div>
+    <form class="box" id="shForm"><h3>Ladda upp skam</h3>
+      <label class="tl">Bild<input type="file" id="shFile" accept="image/*"></label>
+      <div id="shPrev"></div>
+      <label class="tl">Vad hände?<input id="shText" maxlength="140" placeholder="Gösta ville inte ur diket"></label>
+      <p class="meta">Laddas upp som <b id="shWho"></b><span class="meta"> (välj vem du är på Tavlan, annars blir det Anonym)</span></p>
+      <div class="ctl"><button class="btn" style="flex:1">Ladda upp</button></div>
+    </form>
+    <div class="shgrid" id="shList"></div>
+  </section>
 </main>
 <nav id="nav"></nav>
 <div id="toast" role="status"></div>
@@ -274,7 +295,7 @@ function status(t){$('status').textContent=t||'';$('status').classList.toggle('o
 
 /* ---------- Databas ---------- */
 const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
-const db={grenar:[],regler:[],hist:[],folk:[],deltavlingar:[],ak:[],roster:[],installningar:[],tips:[]};
+const db={grenar:[],regler:[],hist:[],folk:[],deltavlingar:[],ak:[],roster:[],installningar:[],tips:[],shame:[],shame_roster:[]};
 const Q={
   grenar:()=>sb.from('grenar').select('*').order('sort'),
   regler:()=>sb.from('regler').select('*').order('sort'),
@@ -284,7 +305,9 @@ const Q={
   ak:()=>sb.from('ak').select('*').order('sort'),
   roster:()=>sb.from('roster').select('*'),
   installningar:()=>sb.from('installningar').select('*'),
-  tips:()=>sb.from('tips').select('*').order('skapad')
+  tips:()=>sb.from('tips').select('*').order('skapad'),
+  shame:()=>sb.from('shame').select('*').order('skapad',{ascending:false}).limit(200),
+  shame_roster:()=>sb.from('shame_roster').select('*')
 };
 const KEYOF={snurr:'hist'};
 async function load(t){
@@ -292,7 +315,7 @@ async function load(t){
   if(error)throw error;
   db[KEYOF[t]||t]=data;
 }
-function renderAll(){renderLists();drawWheel();renderCards();renderTavla();renderTips()}
+function renderAll(){renderLists();drawWheel();renderCards();renderTavla();renderTips();renderShame()}
 let pend=new Set(),pt;
 function queue(t){if(!Q[t])return;pend.add(t);clearTimeout(pt);pt=setTimeout(async()=>{const ts=[...pend];pend.clear();
   try{await Promise.all(ts.map(load));renderAll()}catch(e){console.error(e)}},250)}
@@ -309,7 +332,7 @@ async function start(){
 let kod='';try{kod=sessionStorage.getItem('c940kod')||''}catch(e){}
 let admin=!!kod;
 function setAdmin(v,k){admin=v;kod=v?(k||kod):'';try{v?sessionStorage.setItem('c940kod',kod):sessionStorage.removeItem('c940kod')}catch(e){}
-  document.body.classList.toggle('admin',v);if(setAdmin.ready){renderTavla();renderTips()}$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
+  document.body.classList.toggle('admin',v);if(setAdmin.ready){renderTavla();renderTips();renderShame()}$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
 $('adminBtn').onclick=()=>{if(admin){setAdmin(false);toast('Utloggad som arrangör');return}$('msg').textContent='';$('code').value='';$('dlg').showModal();$('code').focus()};
 $('cancel').onclick=()=>$('dlg').close();
 $('dlgForm').onsubmit=async e=>{e.preventDefault();const k=$('code').value.trim();$('msg').textContent='Kollar…';
@@ -655,6 +678,40 @@ document.querySelector('[data-view="tippning"]').addEventListener('click',async 
 document.querySelector('[data-view="tippning"]').addEventListener('change',async e=>{
   if(e.target.id!=='fastSel'||!admin)return;const dt=db.deltavlingar.find(d=>d.id===curDt);
   try{await spara('deltavlingar',{...dt,fast_forst:e.target.value||null});await reload('deltavlingar');toast('Sparat')}catch(err){}
+});
+
+/* ---------- Hall of Shame ---------- */
+const weekStart=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d};
+let shImg=null;
+const votesOf=id=>db.shame_roster.filter(v=>v.shame_id===id).length;
+function shCard(s,crown){const vid=voterId();const voted=vid&&db.shame_roster.some(v=>v.shame_id===s.id&&v.voter===vid);
+  return `<figure class="sh${crown?' crown':''}">${okImg(s.bild)?`<img src="${esc(s.bild)}" alt="${esc(s.text||'Bild')}" loading="lazy">`:''}
+   <figcaption>${crown?'<span class="pill pagar">Veckans värsta</span>':''}<b>${esc(s.text||'Utan ord')}</b><small>${esc(s.namn||'Anonym')} · ${esc(fmtTid(s.skapad))}</small>
+   <div class="ctl" style="margin-top:6px"><button class="btn${voted?' ghost':''}" data-s="vote" data-id="${esc(s.id)}" ${voted?'disabled':''}>${voted?'Röstat':'Värst!'} · ${votesOf(s.id)}</button>
+   ${admin?`<button class="btn ghost" data-s="del" data-id="${esc(s.id)}">Ta bort</button>`:''}</div></figcaption></figure>`}
+function renderShame(){
+  const ws=weekStart();const week=db.shame.filter(s=>new Date(s.skapad)>=ws);
+  const top=week.slice().sort((a,b)=>votesOf(b.id)-votesOf(a.id))[0];
+  $('shTop').innerHTML=top&&votesOf(top.id)?shCard(top,true):'<p class="meta">Ingen har fått några röster den här veckan än. Ladda upp och rösta!</p>';
+  $('shList').innerHTML=db.shame.map(s=>shCard(s)).join('')||'<p class="meta">Inga bilder än. Någon måste ha snurrat i helgen?</p>';
+  $('shWho').textContent=meName()||'';
+}
+$('shFile').onchange=async()=>{const f=$('shFile').files[0];shImg=null;$('shPrev').innerHTML='';if(!f)return;
+  try{shImg=await shrink(f,1200);$('shPrev').innerHTML=`<img src="${URL.createObjectURL(shImg)}" alt="Förhandsvisning">`}catch(e){toast('Kunde inte läsa bilden')}};
+$('shForm').onsubmit=async e=>{e.preventDefault();if(!shImg)return toast('Välj en bild först');
+  const btn=$('shForm').querySelector('button');btn.disabled=true;btn.textContent='Laddar upp…';
+  try{const url=await upload(shImg,'shame');
+    const {error}=await sb.from('shame').insert({bild:url,text:$('shText').value.trim()||null,namn:meName()||'Anonym'});
+    if(error)throw error;
+    $('shText').value='';$('shFile').value='';$('shPrev').innerHTML='';shImg=null;toast('Uppladdad!');await reload('shame');
+  }catch(err){toast('Uppladdningen misslyckades: '+(err.message||err))}
+  finally{btn.disabled=false;btn.textContent='Ladda upp'}};
+document.querySelector('[data-view="shame"]').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-s]');if(!b)return;
+  if(b.dataset.s==='vote'){const vid=voterId();if(!vid)return openWho();
+    const {error}=await sb.rpc('shame_rosta',{shame_id:b.dataset.id,voter:vid});if(error)return toast(error.message);reload('shame_roster')}
+  if(b.dataset.s==='del'&&admin){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Säker?';return}
+    try{await radera('shame',b.dataset.id);await reload('shame')}catch(err){}}
 });
 
 /* ---------- Snö ---------- */

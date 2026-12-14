@@ -581,6 +581,8 @@ function renderTavla(){
    `<h3>${esc(dt.namn)} är klar</h3><div class="ctl"><button class="btn ghost" data-x="setStatus" data-s="pagar">Öppna igen</button><button class="btn go2" data-x="newDt">Ny deltävling</button></div>`;
   if(admin)$('adm').insertAdjacentHTML('beforeend',`<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--mute);min-height:32px">Inställningar</summary>
     <div class="ctl"><button class="btn ghost" data-x="newDt">Ny deltävling</button>${dt?`<select data-x="status" aria-label="Status">${Object.entries(dtStatus).map(([k,t])=>`<option value="${k}" ${dt.status===k?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
+    ${dt?`<div class="ctl"><input id="dtName" value="${esc(dt.namn)}" maxlength="40" aria-label="Namn på deltävlingen" style="flex:1 1 160px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px"><button class="btn ghost" data-x="renDt">Byt namn</button></div>
+    <div class="ctl"><button class="btn stop" data-x="delDt">Ta bort ${esc(dt.namn)}</button></div>`:''}
     <div class="ctl"><span style="color:var(--mute)">Poäng per plogpinne</span><div class="pins" style="margin:0"><button data-x="pp-">−</button><b>${pp()}</b><button data-x="pp+">+</button></div></div></details>`);
   // live
   $('live').hidden=!running.length;
@@ -623,6 +625,9 @@ document.querySelector('[data-view="tavlan"]').addEventListener('click',async e=
     case 'newDt':{const n=db.deltavlingar.length+1;const id=uuid();await spara('deltavlingar',{id,namn:'Deltävling '+n,datum:null,status:'oppen',sort:nextSort(db.deltavlingar)});curDt=id;await reload('deltavlingar');break}
     case 'start':{const ids=[...document.querySelectorAll('#startBox input:checked')].map(i=>i.value);if(!ids.length)return toast('Välj minst en förare');
       const t=new Date().toISOString();let so=nextSort(db.ak);await Promise.all(ids.map(fid=>spara('ak',{id:uuid(),deltavling_id:curDt,forare_id:fid,start_at:t,stop_at:null,pinnar:0,sort:so++})));await reload('ak');break}
+    case 'renDt':{const n=$('dtName').value.trim();if(!n)return;await spara('deltavlingar',{...dt,namn:n});await reload('deltavlingar');toast('Namnet är bytt');break}
+    case 'delDt':{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='Säker? Åk, röster och tips försvinner också';return}
+      await radera('deltavlingar',dt.id);curDt=null;await reload('deltavlingar','ak','roster','tips');toast('Deltävlingen är borttagen');break}
     case 'setStatus':{await spara('deltavlingar',{...dt,status:x.dataset.s});await reload('deltavlingar');break}
     case 'stopAll':{const t=new Date().toISOString();await Promise.all(db.ak.filter(k=>k.deltavling_id===curDt&&k.start_at&&!k.stop_at).map(k=>spara('ak',{...akRow(k),stop_at:t})));await reload('ak');break}
     case 'stop':{await spara('ak',{...akRow(a),stop_at:new Date().toISOString()});openAk.add(a.id);await reload('ak');break}

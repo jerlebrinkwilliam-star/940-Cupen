@@ -207,9 +207,9 @@ table.st2{width:100%;border-collapse:collapse}
   <section data-view="tavlan">
     <h1>Livetavlan</h1>
     <p class="lead">Ett åk är från start till stopp. Sedan röstar alla, förare som åskådare, med 1–10 poäng.</p>
-    <div class="who"><span>Du röstar som <b id="whoName">ingen än</b></span><button class="btn ghost" id="whoBtn" type="button">Välj</button></div>
+    <div class="who"><span>Vem är du? <b id="whoName">ingen än</b><br><small style="color:var(--mute)">Bara för att rösta, påverkar inte vem som kör</small></span><button class="btn ghost" id="whoBtn" type="button">Välj</button></div>
     <div class="chips" id="dtChips"></div>
-    <div class="box onlyadminb" id="adm"></div>
+    <div class="box" id="adm"></div>
     <div class="box" id="live" hidden></div>
     <div class="box"><h3>Åk att rösta på</h3><div id="akList"></div></div>
     <div class="box"><h3 id="stTitle">Ställning</h3><div id="stand"></div></div>
@@ -535,13 +535,19 @@ function renderTavla(){
   const busy=new Set(running.map(a=>a.forare_id));
   // admin
   const forare=db.folk.filter(p=>p.typ==='forare');
-  $('adm').innerHTML=`<h3>Arrangör</h3>
-    <div class="ctl"><button class="btn ghost" data-x="newDt">Ny deltävling</button>
-    ${dt?`<select data-x="status" aria-label="Status">${Object.entries(dtStatus).map(([k,t])=>`<option value="${k}" ${dt.status===k?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
-    ${dt&&dt.status==='pagar'?`<div id="startBox" class="ctl">${forare.filter(p=>!busy.has(p.id)).map(p=>`<label class="chk"><input type="checkbox" value="${esc(p.id)}" ${hadBox?(prevSel.includes(p.id)?'checked':''):'checked'}>${esc(p.smek||p.namn)}</label>`).join('')||'<span class="meta">Alla förare är ute och kör.</span>'}</div>
-      ${forare.some(p=>!busy.has(p.id))?'<div class="ctl"><button class="btn go2" data-x="start" style="flex:1">Starta valda</button></div>':''}`:''}
-    ${dt&&dt.status!=='pagar'?'<p class="meta" style="color:var(--mute);margin:8px 0 0">Sätt statusen till Pågår för att starta åk. Då låses också tippningen.</p>':''}
-    <div class="ctl"><label style="color:var(--mute)">Poäng per plogpinne</label><div class="pins" style="margin:0"><button data-x="pp-">−</button><b>${pp()}</b><button data-x="pp+">+</button></div></div>`;
+  const free=forare.filter(p=>!busy.has(p.id));
+  const nSel=hadBox?prevSel.filter(id=>free.some(p=>p.id===id)).length:free.length;
+  $('adm').innerHTML=!admin?`<p class="meta" style="margin:0">Åk startas och stoppas av arrangören. Är det du? Tryck på <b>Arrangör</b> uppe till höger.</p>`:!dt?`<button class="btn go2" data-x="newDt" style="width:100%">Skapa första deltävlingen</button>`:
+   dt.status==='oppen'?`<h3>${esc(dt.namn)} har inte startat</h3><button class="btn go2" data-x="setStatus" data-s="pagar" style="width:100%;min-height:54px;font-size:20px">Starta deltävlingen</button><p class="meta">Tippningen låses när du startar.</p>`:
+   dt.status==='pagar'?`<h3>Vilka ska köra?</h3>
+     ${free.length?`<div id="startBox" class="ctl">${free.map(p=>`<label class="chk"><input type="checkbox" value="${esc(p.id)}" ${hadBox?(prevSel.includes(p.id)?'checked':''):'checked'}>${esc(p.smek||p.namn)}</label>`).join('')}</div>
+     <div class="ctl"><button class="btn go2" data-x="start" style="flex:1;min-height:54px;font-size:20px">Starta åk för valda (<span id="nSel">${nSel}</span>)</button></div>`:'<p class="meta">Alla förare är ute och kör. Stoppa dem under Kör nu.</p>'}
+     <p class="meta">Saknas någon? Lägg till ett förarkort under fliken Förare.</p>
+     <div class="ctl"><button class="btn ghost" data-x="setStatus" data-s="klar">Avsluta deltävlingen</button></div>`:
+   `<h3>${esc(dt.namn)} är klar</h3><div class="ctl"><button class="btn ghost" data-x="setStatus" data-s="pagar">Öppna igen</button><button class="btn go2" data-x="newDt">Ny deltävling</button></div>`;
+  if(admin)$('adm').insertAdjacentHTML('beforeend',`<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--mute);min-height:32px">Inställningar</summary>
+    <div class="ctl"><button class="btn ghost" data-x="newDt">Ny deltävling</button>${dt?`<select data-x="status" aria-label="Status">${Object.entries(dtStatus).map(([k,t])=>`<option value="${k}" ${dt.status===k?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
+    <div class="ctl"><span style="color:var(--mute)">Poäng per plogpinne</span><div class="pins" style="margin:0"><button data-x="pp-">−</button><b>${pp()}</b><button data-x="pp+">+</button></div></div></details>`);
   // live
   $('live').hidden=!running.length;
   $('live').innerHTML=`<h3>Kör nu (${running.length})</h3>${running.map(r=>`<div class="run"><div class="nk">${esc(folkName(r.forare_id))}</div><div class="clock" data-t="${esc(r.start_at)}">${fmtDur(Date.now()-new Date(r.start_at))}</div>${admin?`<button class="btn stop" data-x="stop" data-id="${esc(r.id)}">Stopp</button>`:''}</div>`).join('')}
@@ -583,6 +589,7 @@ document.querySelector('[data-view="tavlan"]').addEventListener('click',async e=
     case 'newDt':{const n=db.deltavlingar.length+1;const id=uuid();await spara('deltavlingar',{id,namn:'Deltävling '+n,datum:null,status:'oppen',sort:nextSort(db.deltavlingar)});curDt=id;await reload('deltavlingar');break}
     case 'start':{const ids=[...document.querySelectorAll('#startBox input:checked')].map(i=>i.value);if(!ids.length)return toast('Välj minst en förare');
       const t=new Date().toISOString();let so=nextSort(db.ak);await Promise.all(ids.map(fid=>spara('ak',{id:uuid(),deltavling_id:curDt,forare_id:fid,start_at:t,stop_at:null,pinnar:0,sort:so++})));await reload('ak');break}
+    case 'setStatus':{await spara('deltavlingar',{...dt,status:x.dataset.s});await reload('deltavlingar');break}
     case 'stopAll':{const t=new Date().toISOString();await Promise.all(db.ak.filter(k=>k.deltavling_id===curDt&&k.start_at&&!k.stop_at).map(k=>spara('ak',{...akRow(k),stop_at:t})));await reload('ak');break}
     case 'stop':{await spara('ak',{...akRow(a),stop_at:new Date().toISOString()});openAk.add(a.id);await reload('ak');break}
     case 'pin+':case 'pin-':{await spara('ak',{...akRow(a),pinnar:Math.max(0,(a.pinnar||0)+(x.dataset.x==='pin+'?1:-1))});await reload('ak');break}
@@ -591,6 +598,7 @@ document.querySelector('[data-view="tavlan"]').addEventListener('click',async e=
   }}catch(err){}
 });
 document.querySelector('[data-view="tavlan"]').addEventListener('change',async e=>{
+  if(e.target.closest('#startBox')){const n=document.getElementById('nSel');if(n)n.textContent=document.querySelectorAll('#startBox input:checked').length;return}
   if(e.target.dataset.x!=='status'||!admin)return;const dt=db.deltavlingar.find(d=>d.id===curDt);
   try{await spara('deltavlingar',{...dt,status:e.target.value});await reload('deltavlingar')}catch(err){}
 });

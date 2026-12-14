@@ -13,12 +13,16 @@ function status(t){$('status').textContent=t||'';$('status').classList.toggle('o
 
 /* ---------- Databas ---------- */
 const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
-const db={grenar:[],regler:[],hist:[],folk:[]};
+const db={grenar:[],regler:[],hist:[],folk:[],deltavlingar:[],ak:[],roster:[],installningar:[]};
 const Q={
   grenar:()=>sb.from('grenar').select('*').order('sort'),
   regler:()=>sb.from('regler').select('*').order('sort'),
   snurr:()=>sb.from('snurr').select('*').order('skapad',{ascending:false}).limit(20),
-  folk:()=>sb.from('folk').select('*').order('sort')
+  folk:()=>sb.from('folk').select('*').order('sort'),
+  deltavlingar:()=>sb.from('deltavlingar').select('*').order('sort'),
+  ak:()=>sb.from('ak').select('*').order('sort'),
+  roster:()=>sb.from('roster').select('*'),
+  installningar:()=>sb.from('installningar').select('*')
 };
 const KEYOF={snurr:'hist'};
 async function load(t){
@@ -26,7 +30,7 @@ async function load(t){
   if(error)throw error;
   db[KEYOF[t]||t]=data;
 }
-function renderAll(){renderLists();drawWheel();renderCards()}
+function renderAll(){renderLists();drawWheel();renderCards();renderTavla()}
 let pend=new Set(),pt;
 function queue(t){if(!Q[t])return;pend.add(t);clearTimeout(pt);pt=setTimeout(async()=>{const ts=[...pend];pend.clear();
   try{await Promise.all(ts.map(load));renderAll()}catch(e){console.error(e)}},250)}
@@ -43,7 +47,7 @@ async function start(){
 let kod='';try{kod=sessionStorage.getItem('c940kod')||''}catch(e){}
 let admin=!!kod;
 function setAdmin(v,k){admin=v;kod=v?(k||kod):'';try{v?sessionStorage.setItem('c940kod',kod):sessionStorage.removeItem('c940kod')}catch(e){}
-  document.body.classList.toggle('admin',v);$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
+  document.body.classList.toggle('admin',v);if(typeof renderTavla==='function'&&setAdmin.ready)renderTavla();$('adminBtn').classList.toggle('on',v);$('adminBtn').textContent=v?'Arrangör ✓':'Arrangör';}
 $('adminBtn').onclick=()=>{if(admin){setAdmin(false);toast('Utloggad som arrangör');return}$('msg').textContent='';$('code').value='';$('dlg').showModal();$('code').focus()};
 $('cancel').onclick=()=>$('dlg').close();
 $('dlgForm').onsubmit=async e=>{e.preventDefault();const k=$('code').value.trim();$('msg').textContent='Kollar…';
@@ -222,6 +226,121 @@ $('edForm').onsubmit=async e=>{e.preventDefault();if(!admin)return;
   }catch(err){if(!String(err.message).includes('spara'))toast('Något gick fel: '+(err.message||err))}
   finally{btn.disabled=false;btn.textContent='Spara'}};
 
+/* ---------- Vem är jag ---------- */
+let me=null;try{me=JSON.parse(localStorage.getItem('c940me'))}catch(e){}
+function saveMe(){try{localStorage.setItem('c940me',JSON.stringify(me))}catch(e){}}
+const meName=()=>{if(!me)return null;if(me.folk){const p=db.folk.find(x=>x.id===me.folk);return p?(p.smek||p.namn):null}return me.namn};
+const voterId=()=>me?(me.folk?'f:'+me.folk:'a:'+me.id):null;
+function renderWho(){$('whoName').textContent=meName()||'ingen än';$('whoBtn').textContent=me?'Byt':'Välj'}
+function openWho(){
+  $('whoSel').innerHTML='<option value="">Välj dig själv…</option>'+db.folk.map(p=>`<option value="${esc(p.id)}">${esc(p.smek?p.smek+' ('+p.namn+')':p.namn)}${isAsk(p)?' – åskådare':''}</option>`).join('')+'<option value="_">Någon annan (åskådare)</option>';
+  $('whoSel').value=me?(me.folk||'_'):'';$('whoOther').value=me&&!me.folk?me.namn:'';$('whoOther').hidden=$('whoSel').value!=='_';$('whoDlg').showModal()}
+$('whoBtn').onclick=openWho;$('whoX').onclick=()=>$('whoDlg').close();
+$('whoSel').onchange=()=>{$('whoOther').hidden=$('whoSel').value!=='_';if(!$('whoOther').hidden)$('whoOther').focus()};
+$('whoForm').onsubmit=e=>{e.preventDefault();const v=$('whoSel').value;
+  if(!v)return;
+  if(v==='_'){const n=$('whoOther').value.trim();if(!n)return $('whoOther').focus();me={id:me&&!me.folk?me.id:uuid(),namn:n}}
+  else me={folk:v};
+  saveMe();$('whoDlg').close();renderAll()};
+
+/* ---------- Livetavlan ---------- */
+const CATS=[['stil','Stil'],['stuk','Bäst stuk'],['plym','Snöplym'],['ljud','Ljudet']];
+const CUP=[10,7,5,3];
+let curDt=null,openAk=new Set();
+const pp=()=>db.installningar[0]?.pinnpoang??2;
+const fmtDur=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const folkName=id=>{const p=db.folk.find(x=>x.id===id);return p?(p.smek||p.namn):'Okänd'};
+function akScore(a){
+  const r=db.roster.filter(x=>x.ak_id===a.id);
+  const avg={};let tot=0;
+  for(const [k] of CATS){const v=r.filter(x=>x.kategori===k);avg[k]=v.length?v.reduce((s,x)=>s+x.poang,0)/v.length:0;tot+=avg[k]}
+  tot+=(a.pinnar||0)*pp();
+  return {avg,tot:Math.round(tot*10)/10,voters:new Set(r.map(x=>x.voter)).size};
+}
+function standings(dtId){
+  const best={};
+  db.ak.filter(a=>a.deltavling_id===dtId&&a.stop_at).forEach(a=>{const sc=akScore(a).tot;if(!(a.forare_id in best)||sc>best[a.forare_id].sc)best[a.forare_id]={sc,ak:a}});
+  const rows=Object.entries(best).map(([id,v])=>({id,sc:v.sc,ak:v.ak})).sort((x,y)=>y.sc-x.sc);
+  rows.forEach((r,i)=>{r.pl=i&&rows[i-1].sc===r.sc?rows[i-1].pl:i+1;r.cup=CUP[r.pl-1]??1});
+  return rows;
+}
+function cupTable(){
+  const tot={};
+  db.deltavlingar.forEach(d=>standings(d.id).forEach(r=>{tot[r.id]=(tot[r.id]||0)+r.cup}));
+  const rows=Object.entries(tot).map(([id,p])=>({id,p})).sort((a,b)=>b.p-a.p);
+  rows.forEach((r,i)=>r.pl=i&&rows[i-1].p===r.p?rows[i-1].pl:i+1);
+  return rows;
+}
+const dtStatus={oppen:'Inte startad',pagar:'Pågår',klar:'Klar'};
+function pickDt(){if(curDt&&db.deltavlingar.some(d=>d.id===curDt))return;
+  const live=db.deltavlingar.find(d=>d.status==='pagar')||db.deltavlingar.find(d=>d.status==='oppen');
+  curDt=(live||db.deltavlingar[db.deltavlingar.length-1]||{}).id||null}
+function renderTavla(){
+  renderWho();pickDt();const prevSel=document.getElementById('startSel')?.value;
+  $('dtChips').innerHTML=db.deltavlingar.map(d=>`<button data-dt="${esc(d.id)}" class="${d.id===curDt?'cur':''}">${esc(d.namn)} <span class="pill ${esc(d.status)}">${dtStatus[d.status]||''}</span></button>`).join('');
+  const dt=db.deltavlingar.find(d=>d.id===curDt);
+  const aks=db.ak.filter(a=>a.deltavling_id===curDt);
+  const running=aks.find(a=>a.start_at&&!a.stop_at);
+  // admin
+  const forare=db.folk.filter(p=>p.typ==='forare');
+  $('adm').innerHTML=`<h3>Arrangör</h3>
+    <div class="ctl"><button class="btn ghost" data-x="newDt">Ny deltävling</button>
+    ${dt?`<select data-x="status" aria-label="Status">${Object.entries(dtStatus).map(([k,t])=>`<option value="${k}" ${dt.status===k?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>
+    ${dt&&dt.status==='pagar'&&!running?`<div class="ctl"><select id="startSel" aria-label="Förare">${forare.map(p=>`<option value="${esc(p.id)}">${esc(p.smek||p.namn)}</option>`).join('')}</select><button class="btn go2" data-x="start">Starta åk</button></div>`:''}
+    ${dt&&dt.status!=='pagar'?'<p class="meta" style="color:var(--mute);margin:8px 0 0">Sätt statusen till Pågår för att starta åk. Då låses också tippningen.</p>':''}
+    <div class="ctl"><label style="color:var(--mute)">Poäng per plogpinne</label><div class="pins" style="margin:0"><button data-x="pp-">−</button><b>${pp()}</b><button data-x="pp+">+</button></div></div>`;
+  if(prevSel&&$('startSel'))$('startSel').value=prevSel;
+  // live
+  $('live').hidden=!running;
+  if(running)$('live').innerHTML=`<div class="live"><div><small style="color:var(--mute)">Kör nu</small><div class="nk">${esc(folkName(running.forare_id))}</div></div><div class="clock" id="clock" data-t="${esc(running.start_at)}">${fmtDur(Date.now()-new Date(running.start_at))}</div></div>
+    ${admin?`<div class="ctl"><button class="btn stop" data-x="stop" data-id="${esc(running.id)}" style="flex:1">Stopp</button></div>`:''}`;
+  // åk-lista
+  const done=aks.filter(a=>a.stop_at).sort((a,b)=>new Date(b.stop_at)-new Date(a.stop_at));
+  const vid=voterId();
+  if(done[0]&&!openAk.size)openAk.add(done[0].id);
+  $('akList').innerHTML=done.map((a,i)=>{const sc=akScore(a);const self=me&&me.folk===a.forare_id;const locked=dt&&dt.status==='klar';
+    const mine=k=>db.roster.find(x=>x.ak_id===a.id&&x.voter===vid&&x.kategori===k)?.poang;
+    return `<details class="ak" data-ak="${esc(a.id)}" ${openAk.has(a.id)?'open':''}><summary><span class="n">${esc(folkName(a.forare_id))}<br><span class="meta">${fmtDur(new Date(a.stop_at)-new Date(a.start_at))} · ${sc.voters} röster · ${a.pinnar||0} pinnar</span></span><span class="sc">${sc.tot}</span></summary>
+      ${admin?`<div class="pins"><span style="color:var(--mute)">Plogpinnar</span><button data-x="pin-" data-id="${esc(a.id)}" aria-label="En pinne mindre">−</button><b>${a.pinnar||0}</b><button data-x="pin+" data-id="${esc(a.id)}" aria-label="En pinne till">+</button><button data-x="delAk" data-id="${esc(a.id)}" style="margin-left:auto;width:auto;padding:0 12px;font-size:15px">Ta bort åk</button></div>`:''}
+      ${locked?'<p class="meta">Deltävlingen är klar, röstningen är stängd.</p>':!me?'<p class="meta">Välj vem du är högst upp för att rösta.</p>':self?'<p class="meta">Du kan inte rösta på ditt eget åk.</p>':
+        CATS.map(([k,t])=>`<div class="cat"><div>${t}<span>snitt ${sc.avg[k].toFixed(1)}</span></div><div class="nums">${Array.from({length:10},(_,j)=>`<button data-v="${j+1}" data-k="${k}" data-id="${esc(a.id)}" class="${mine(k)===j+1?'cur':''}" aria-label="${t} ${j+1}">${j+1}</button>`).join('')}</div></div>`).join('')}
+    </details>`}).join('')||'<p class="meta">Inga avslutade åk än.</p>';
+  // ställning
+  $('stTitle').textContent=dt?'Ställning '+dt.namn:'Ställning';
+  const st=dt?standings(dt.id):[];
+  $('stand').innerHTML=st.length?`<table class="st2"><tr><th></th><th>Förare</th><th class="num">Bästa åk</th><th class="num">Cup</th></tr>${st.map(r=>`<tr class="${r.pl===1?'top':''}"><td class="pl">${r.pl}</td><td>${esc(folkName(r.id))}</td><td class="num">${r.sc}</td><td class="num p">${r.cup}</td></tr>`).join('')}</table>`:'<p class="meta">Ingen har kört än.</p>';
+  const cup=cupTable();
+  $('cup').innerHTML=cup.length?`<table class="st2"><tr><th></th><th>Förare</th><th class="num">Poäng</th></tr>${cup.map(r=>`<tr class="${r.pl===1?'top':''}"><td class="pl">${r.pl}</td><td>${esc(folkName(r.id))}</td><td class="num p">${r.p}</td></tr>`).join('')}</table>`:'<p class="meta">Inga poäng än.</p>';
+  const lead=cup.filter(r=>r.pl===1);
+  $('troph').innerHTML=`<div class="trophy"><svg viewBox="0 0 120 80" aria-hidden="true"><rect x="4" y="58" width="112" height="16" rx="3" fill="#8a5a2b"/><path d="M8 62h104M8 68h104" stroke="#6b431e" stroke-width="1.5"/><rect x="14" y="40" width="92" height="7" rx="2" fill="#7a7f87"/><circle cx="60" cy="43" r="13" fill="#5c6168" stroke="#2b2f35" stroke-width="3"/><circle cx="60" cy="43" r="4" fill="#2b2f35"/><rect x="6" y="30" width="10" height="27" rx="2" fill="#a0461b"/><rect x="104" y="30" width="10" height="27" rx="2" fill="#a0461b"/><path d="M30 47l-4 11M90 47l4 11" stroke="#7a7f87" stroke-width="4"/><path d="M47 36c4 3 22 3 26 0" stroke="#d9531e" stroke-width="2" fill="none" stroke-dasharray="2 2"/></svg>
+    <div><small style="color:var(--mute)">Den svetsade bakaxeln står just nu hos</small><div class="nk">${lead.length?lead.map(r=>esc(folkName(r.id))).join(' & '):'Ingen än'}</div></div></div>`;
+}
+setInterval(()=>{const c=document.getElementById('clock');if(c)c.textContent=fmtDur(Date.now()-new Date(c.dataset.t))},500);
+$('dtChips').onclick=e=>{const b=e.target.closest('[data-dt]');if(!b)return;curDt=b.dataset.dt;openAk.clear();renderTavla()};
+$('akList').addEventListener('toggle',e=>{const d=e.target.closest('details');if(!d)return;d.open?openAk.add(d.dataset.ak):openAk.delete(d.dataset.ak)},true);
+const akRow=a=>({id:a.id,deltavling_id:a.deltavling_id,forare_id:a.forare_id,start_at:a.start_at,stop_at:a.stop_at,pinnar:a.pinnar||0,sort:a.sort||0});
+async function reload(...t){await Promise.all(t.map(load));renderAll()}
+document.querySelector('[data-view="tavlan"]').addEventListener('click',async e=>{
+  const v=e.target.closest('[data-v]');
+  if(v){const vid=voterId();if(!vid)return openWho();
+    const {error}=await sb.rpc('rosta',{ak_id:v.dataset.id,voter:vid,kategori:v.dataset.k,poang:+v.dataset.v});
+    if(error)return toast(error.message);toast('Röst sparad');reload('roster');return}
+  const x=e.target.closest('[data-x]');if(!x||!admin||x.tagName==='SELECT')return;
+  const dt=db.deltavlingar.find(d=>d.id===curDt);const a=db.ak.find(k=>k.id===x.dataset.id);
+  try{switch(x.dataset.x){
+    case 'newDt':{const n=db.deltavlingar.length+1;const id=uuid();await spara('deltavlingar',{id,namn:'Deltävling '+n,datum:null,status:'oppen',sort:nextSort(db.deltavlingar)});curDt=id;await reload('deltavlingar');break}
+    case 'start':{await spara('ak',{id:uuid(),deltavling_id:curDt,forare_id:$('startSel').value,start_at:new Date().toISOString(),stop_at:null,pinnar:0,sort:nextSort(db.ak)});await reload('ak');break}
+    case 'stop':{await spara('ak',{...akRow(a),stop_at:new Date().toISOString()});openAk.clear();openAk.add(a.id);await reload('ak');break}
+    case 'pin+':case 'pin-':{await spara('ak',{...akRow(a),pinnar:Math.max(0,(a.pinnar||0)+(x.dataset.x==='pin+'?1:-1))});await reload('ak');break}
+    case 'delAk':{if(!x.dataset.sure){x.dataset.sure=1;x.textContent='Säker?';return}await radera('ak',a.id);await reload('ak');break}
+    case 'pp+':case 'pp-':{await spara('installningar',{id:1,pinnpoang:Math.max(0,pp()+(x.dataset.x==='pp+'?1:-1)),sort:0});await reload('installningar');break}
+  }}catch(err){}
+});
+document.querySelector('[data-view="tavlan"]').addEventListener('change',async e=>{
+  if(e.target.dataset.x!=='status'||!admin)return;const dt=db.deltavlingar.find(d=>d.id===curDt);
+  try{await spara('deltavlingar',{...dt,status:e.target.value});await reload('deltavlingar')}catch(err){}
+});
+
 /* ---------- Snö ---------- */
 if(!reduce){
   const s=$('snow'),c=s.getContext('2d');let fl=[];
@@ -233,5 +352,5 @@ if(!reduce){
     requestAnimationFrame(f)})();
 }
 
-setAdmin(admin);renderAll();route();start();
+setAdmin(admin);setAdmin.ready=1;renderAll();route();start();
 }

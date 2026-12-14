@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>940-cupen</title>
-<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. Alla röstar med poäng. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
+<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. En livetavla där åk startas och stoppas, alla röstar 1–10 på stil, stuk, snöplym och ljud, och poängen räknas ihop per deltävling och för hela cupen med ett vandringspris. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -75,7 +75,7 @@ dialog .row button.go{background:var(--rust);border-color:var(--rust);color:#fff
 .bar2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .btn{min-height:44px;border-radius:10px;border:0;background:var(--rust);color:#fff;font-weight:600;padding:0 16px;box-shadow:0 3px 0 var(--rust2)}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);box-shadow:none}
-.onlyadmin{display:none}.admin .onlyadmin{display:inline-block}
+.onlyadmin{display:none}.admin .onlyadmin{display:inline-block}.onlyadminb{display:none!important}.admin .onlyadminb{display:block!important}
 .filter{display:flex;gap:6px}
 .filter button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);padding:0 14px}
 .filter button.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -110,6 +110,52 @@ dialog .row button.go{background:var(--rust);border-color:var(--rust);color:#fff
 #ed input[type=range]{padding:0;accent-color:var(--rust)}
 #ed .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 #ed{max-height:90vh}
+
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin:4px 0 14px}
+.who b{color:var(--rust)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.chips button{flex:none;scroll-snap-align:start;min-height:42px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);padding:0 14px}
+.chips button.cur{background:var(--rust);border-color:var(--rust);color:#fff}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:600;background:var(--line);color:var(--ink)}
+.pill.pagar{background:#1f7a3f;color:#fff}.pill.klar{background:#555;color:#fff}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.box h3{font-size:24px;margin-bottom:8px}
+.live{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+.clock{font:800 clamp(44px,14vw,72px)/1 "Saira Condensed",sans-serif;color:var(--frost);font-variant-numeric:tabular-nums}
+.live .nk{font:800 26px/1 "Saira Condensed",sans-serif;color:var(--rust)}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.ctl select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px;flex:1 1 160px}
+.btn.stop{background:#c0262d;box-shadow:0 3px 0 #7d1318}
+.btn.go2{background:#1f7a3f;box-shadow:0 3px 0 #10461f}
+.ak{border-top:1px solid var(--line);padding:12px 0}
+.ak:first-of-type{border-top:0}
+.ak summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px}
+.ak summary::-webkit-details-marker{display:none}
+.ak summary .n{flex:1;font-weight:600}
+.ak summary .sc{font:800 26px/1 "Saira Condensed",sans-serif;color:var(--rust)}
+.ak .meta{color:var(--mute);font-size:14px}
+.cat{margin-top:10px}
+.cat>div:first-child{display:flex;justify-content:space-between;font-size:15px}
+.cat>div:first-child span{color:var(--mute)}
+.nums{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:4px}
+.nums button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;padding:0}
+.nums button.cur{background:var(--rust);border-color:var(--rust);color:#fff}
+@media(max-width:420px){.nums{grid-template-columns:repeat(5,minmax(0,1fr))}.nums button{min-height:44px}}
+.pins{display:flex;align-items:center;gap:10px;margin-top:10px}
+.pins b{font:800 28px/1 "Saira Condensed",sans-serif;min-width:1.5em;text-align:center}
+.pins button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px}
+table.st2{width:100%;border-collapse:collapse}
+.st2 th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:4px 6px}
+.st2 td{padding:9px 6px;border-top:1px solid var(--line)}
+.st2 td.num,.st2 th.num{text-align:right;font-variant-numeric:tabular-nums}
+.st2 .pl{font:800 22px/1 "Saira Condensed",sans-serif;color:var(--mute);width:2em}
+.st2 tr.top .pl{color:#ffd200}
+.st2 .p{font:800 22px/1 "Saira Condensed",sans-serif;color:var(--rust)}
+.trophy{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
+.trophy svg{width:120px;height:auto}
+.trophy .nk{font:800 30px/1 "Saira Condensed",sans-serif;color:#ffd200}
+#whoDlg form{display:grid;gap:12px}
+#whoDlg select,#whoDlg input{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;font-size:16px}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 #status{background:#5e1f08;color:#fff;border-radius:10px;padding:10px 14px;margin:0 0 12px;display:none}#status.on{display:block}
@@ -156,7 +202,19 @@ dialog .row button.go{background:var(--rust);border-color:var(--rust);color:#fff
     <div class="cards" id="cards"></div>
     <p class="note">Korten från start är påhittade exempel. Logga in som arrangör för att byta ut dem.</p>
   </section>
-  <section data-view="tavlan"><h1>Livetavlan</h1><div class="soon">Kommer i del 3.</div></section>
+  <section data-view="tavlan">
+    <h1>Livetavlan</h1>
+    <p class="lead">Ett åk är från start till stopp. Sedan röstar alla, förare som åskådare, med 1–10 poäng.</p>
+    <div class="who"><span>Du röstar som <b id="whoName">ingen än</b></span><button class="btn ghost" id="whoBtn" type="button">Välj</button></div>
+    <div class="chips" id="dtChips"></div>
+    <div class="box onlyadminb" id="adm"></div>
+    <div class="box" id="live" hidden></div>
+    <div class="box"><h3>Åk att rösta på</h3><div id="akList"></div></div>
+    <div class="box"><h3 id="stTitle">Ställning</h3><div id="stand"></div></div>
+    <div class="box"><h3>Bakaxeln</h3><div id="troph"></div></div>
+    <div class="box"><h3>Cupen totalt</h3><div id="cup"></div></div>
+    <p class="note">Poäng per åk: snittet av stil, stuk, snöplym och ljud, plus poäng per nerkörd plogpinne. Förarens bästa åk räknas. Placeringen ger 10, 7, 5, 3 och därefter 1 cuppoäng.</p>
+  </section>
   <section data-view="tippning"><h1>Tippningen</h1><div class="soon">Kommer i del 4.</div></section>
   <section data-view="shame"><h1>Hall of Shame</h1><div class="soon">Kommer i del 5.</div></section>
 </main>
@@ -167,6 +225,12 @@ dialog .row button.go{background:var(--rust);border-color:var(--rust);color:#fff
   <input id="code" type="password" autocomplete="off" aria-label="Arrangörskod">
   <p id="msg"></p>
   <div class="row"><button type="button" id="cancel">Avbryt</button><button class="go">Logga in</button></div>
+</form></dialog>
+<dialog id="whoDlg"><form id="whoForm">
+  <h3 style="font-size:26px">Vem är du?</h3>
+  <select id="whoSel" aria-label="Välj dig själv"></select>
+  <input id="whoOther" placeholder="Ditt namn" maxlength="40" hidden>
+  <div class="row"><button type="button" id="whoX">Avbryt</button><button class="go">Klar</button></div>
 </form></dialog>
 <dialog id="big"></dialog>
 <dialog id="ed"><form id="edForm">

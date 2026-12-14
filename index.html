@@ -276,6 +276,7 @@ table.st2{width:100%;border-collapse:collapse}
   <label class="drv">Sladdvinkel <b id="vV"></b><input type="range" id="fV" min="0" max="100"></label>
   <label class="drv">Rostnivå <b id="vR"></b><input type="range" id="fR" min="0" max="100"></label>
   <label>Självförtroende <b id="vM"></b><input type="range" id="fM" min="0" max="100"></label>
+  <label class="drv">Erfarenhet <b id="vE"></b><input type="range" id="fE" min="0" max="100"></label>
   <div class="row"><button type="button" id="edX">Avbryt</button><button class="go">Spara</button></div>
 </form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -451,10 +452,10 @@ const isAsk=p=>p.typ==='askadare';
 function avatar(p){const ini=esc((p.namn||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase());
   const bg=isAsk(p)?'#2a4f70':'#5e1f08';
   return `<svg viewBox="0 0 120 102" aria-hidden="true"><rect width="120" height="102" fill="${bg}"/><path d="M10 78h100v-14l-8-4-14-16H38L26 58l-16 6z" fill="#0d0f12" opacity=".55"/><circle cx="32" cy="80" r="9" fill="#0d0f12" opacity=".55"/><circle cx="88" cy="80" r="9" fill="#0d0f12" opacity=".55"/><text x="60" y="52" text-anchor="middle" font-family="Saira Condensed,Impact,sans-serif" font-weight="800" font-size="38" fill="#fff">${ini}</text></svg>`}
-const ovr=p=>isAsk(p)?clamp(p.mod):Math.round((clamp(p.vinkel)+(100-clamp(p.rost))+clamp(p.mod))/3);
+const ovr=p=>isAsk(p)?clamp(p.mod):Math.round((clamp(p.vinkel)+(100-clamp(p.rost))+clamp(p.mod)+clamp(p.erf??50))/4);
 function cardHTML(p,big){
   const ask=isAsk(p);
-  const stats=ask?[['Självförtr.',p.mod]]:[['Sladdvinkel',p.vinkel],['Rostnivå',p.rost],['Självförtr.',p.mod]];
+  const stats=ask?[['Självförtr.',p.mod]]:[['Sladdvinkel',p.vinkel],['Rostnivå',p.rost],['Självförtr.',p.mod],['Erfarenhet',p.erf??50]];
   return `<div class="in"><div class="ph">${okImg(p.bild)?`<img src="${esc(p.bild)}" alt="" loading="lazy">`:avatar(p)}
     <div class="ovr">${ovr(p)}<small>${ask?'ÅSK':'OVR'}</small></div>${ask||!p.ar?'':`<div class="tag">${esc(p.ar)}</div>`}</div>
     <div class="tx"><div class="nk">${esc(p.smek||p.namn)}</div><div class="nm">${esc(p.namn)}${ask?'':` · ${esc(p.bil)}`}</div>
@@ -477,7 +478,7 @@ $('big').onclick=async e=>{const b=e.target.closest('[data-a]'),a=b?.dataset.a;
   const id=$('big').dataset.id;
   if(a==='edit'&&admin){$('big').close();openEd(id)}
   if(a==='del'&&admin){if(b.dataset.sure){try{await radera('folk',id);await load('folk');renderCards();$('big').close()}catch(e){}}else{b.dataset.sure=1;b.textContent='Säker? Tryck igen'}}};
-const rng=[['fV','vV'],['fR','vR'],['fM','vM']];
+const rng=[['fV','vV'],['fR','vR'],['fM','vM'],['fE','vE']];
 rng.forEach(([i,o])=>$(i).oninput=()=>$(o).textContent=$(i).value);
 function syncTyp(){const c=$('fTyp').value==='askadare';document.querySelectorAll('#ed .drv').forEach(x=>x.style.display=c?'none':'')}
 $('fTyp').onchange=syncTyp;
@@ -485,7 +486,7 @@ function openEd(id){editId=id;newImg=null;const p=db.folk.find(x=>x.id===id)||{t
   $('edT').textContent=id?'Ändra kort':'Nytt kort';
   $('fTyp').value=p.typ;$('fNamn').value=p.namn||'';$('fSmek').value=p.smek||'';$('fBil').value=p.bil||'';$('fAr').value=p.ar||'';
   $('fMer').value=p.meriter||'';$('fBild').value='';
-  $('fV').value=clamp(p.vinkel??50);$('fR').value=clamp(p.rost??50);$('fM').value=clamp(p.mod??50);
+  $('fV').value=clamp(p.vinkel??50);$('fR').value=clamp(p.rost??50);$('fM').value=clamp(p.mod??50);$('fE').value=clamp(p.erf??50);
   rng.forEach(([i,o])=>$(o).textContent=$(i).value);syncTyp();$('ed').showModal()}
 $('newCard').onclick=()=>admin&&openEd(null);
 $('edX').onclick=()=>$('ed').close();
@@ -506,7 +507,7 @@ $('edForm').onsubmit=async e=>{e.preventDefault();if(!admin)return;
     const ask=$('fTyp').value==='askadare';
     const p={id:editId||uuid(),typ:$('fTyp').value,namn:$('fNamn').value.trim(),smek:$('fSmek').value.trim(),meriter:$('fMer').value.trim(),
       bild,mod:clamp($('fM').value),bil:ask?null:$('fBil').value.trim(),ar:ask?null:$('fAr').value.trim(),
-      vinkel:ask?null:clamp($('fV').value),rost:ask?null:clamp($('fR').value),sort:old?old.sort:nextSort(db.folk)};
+      vinkel:ask?null:clamp($('fV').value),rost:ask?null:clamp($('fR').value),erf:ask?null:clamp($('fE').value),sort:old?old.sort:nextSort(db.folk)};
     await spara('folk',p);await load('folk');renderCards();$('ed').close();
   }catch(err){if(!String(err.message).includes('spara'))toast('Något gick fel: '+(err.message||err))}
   finally{btn.disabled=false;btn.textContent='Spara'}};

@@ -80,6 +80,8 @@ create table if not exists hemlig(kod_hash text not null);
 
 -- Del 4: vem körde fast först (tillagd i efterhand)
 alter table deltavlingar add column if not exists fast_forst uuid references folk on delete set null;
+-- Erfarenhet på förarkorten (tillagd i efterhand)
+alter table folk add column if not exists erf int default 50;
 
 -- ========== Läsrätt för alla, skrivrätt via funktioner ==========
 do $$ declare t text; begin

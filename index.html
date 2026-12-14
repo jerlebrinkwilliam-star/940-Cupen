@@ -451,7 +451,7 @@ const isAsk=p=>p.typ==='askadare';
 function avatar(p){const ini=esc((p.namn||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase());
   const bg=isAsk(p)?'#2a4f70':'#5e1f08';
   return `<svg viewBox="0 0 120 102" aria-hidden="true"><rect width="120" height="102" fill="${bg}"/><path d="M10 78h100v-14l-8-4-14-16H38L26 58l-16 6z" fill="#0d0f12" opacity=".55"/><circle cx="32" cy="80" r="9" fill="#0d0f12" opacity=".55"/><circle cx="88" cy="80" r="9" fill="#0d0f12" opacity=".55"/><text x="60" y="52" text-anchor="middle" font-family="Saira Condensed,Impact,sans-serif" font-weight="800" font-size="38" fill="#fff">${ini}</text></svg>`}
-const ovr=p=>isAsk(p)?clamp(p.mod):Math.round((clamp(p.vinkel)+clamp(p.rost)+clamp(p.mod))/3);
+const ovr=p=>isAsk(p)?clamp(p.mod):Math.round((clamp(p.vinkel)+(100-clamp(p.rost))+clamp(p.mod))/3);
 function cardHTML(p,big){
   const ask=isAsk(p);
   const stats=ask?[['Självförtr.',p.mod]]:[['Sladdvinkel',p.vinkel],['Rostnivå',p.rost],['Självförtr.',p.mod]];

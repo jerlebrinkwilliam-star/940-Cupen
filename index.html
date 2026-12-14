@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>940-cupen</title>
+<meta name="claude:search" content="Hemsida för en vinterserie i bilsport bland kompisar som kör Volvo 940. Samlarkort för förare och åskådare med sladdvinkel, rostnivå och självförtroende. Ett animerat grenhjul slumpar dagens utmaning och en extraregel, och arrangören kan lägga till och ta bort utmaningar och regler. Alla röstar med poäng. Mörk garagekänsla med rostorange, frost och snöfall, byggd för mobilen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16181b;--panel:#202328;--line:#33373e;--ink:#eef1f4;--mute:#9aa3ad;--rust:#d9531e;--rust2:#a43a12;--frost:#cfe9ff;--ice:#7fb8e6;--plate:#f4f4ef}
+:root[data-theme=light]{color-scheme:light;--bg:#e9edf1;--panel:#fff;--line:#cfd6dd;--ink:#16181b;--mute:#56606b;--frost:#1d4e78;--ice:#2f6fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Saira Condensed",Impact,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+main,header{position:relative;z-index:1}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;max-width:760px;margin:auto}
+.plate{display:inline-flex;align-items:stretch;background:var(--plate);color:#111;border:3px solid #111;border-radius:6px;font:800 26px/1 "Saira Condensed",Impact,sans-serif;letter-spacing:.04em;overflow:hidden;box-shadow:0 2px 0 #000}
+.plate b{background:#1f4fb5;color:#ffd200;font-size:11px;display:grid;place-items:center;padding:0 5px;letter-spacing:0}
+.plate span{padding:5px 10px 3px}
+#adminBtn{background:none;border:2px solid var(--line);color:var(--mute);border-radius:999px;padding:8px 14px;min-height:44px}
+#adminBtn.on{border-color:var(--rust);color:var(--rust)}
+main{max-width:760px;margin:auto;padding:0 16px}
+section[data-view]{display:none}section[data-view].show{display:block}
+.lead{color:var(--mute);margin:6px 0 14px}
+h1{font-size:clamp(34px,9vw,48px)}
+h2{font-size:28px;margin:28px 0 10px}
+.wheelbox{position:relative;width:min(100%,460px);margin:8px auto 0;aspect-ratio:1}
+#wheel{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 22px rgba(0,0,0,.5))}
+.pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:34px solid var(--rust);filter:drop-shadow(0 3px 0 #000)}
+.hub{position:absolute;inset:0;margin:auto;width:23%;height:23%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#cfd4da,#6c737c 60%,#2b2f35);border:4px solid #111;display:grid;place-items:center;color:#111;font:800 clamp(16px,5vw,22px)/1 "Saira Condensed",sans-serif;border-style:double}
+#spin{display:block;width:100%;max-width:460px;margin:18px auto 0;min-height:58px;border:0;border-radius:12px;background:var(--rust);color:#fff;font:800 26px/1 "Saira Condensed",sans-serif;letter-spacing:.02em;box-shadow:0 5px 0 var(--rust2)}
+#spin:active{transform:translateY(3px);box-shadow:0 2px 0 var(--rust2)}
+#spin:disabled{opacity:.6}
+.result{margin:20px auto 0;max-width:460px;background:var(--panel);border:2px dashed var(--line);border-radius:14px;padding:16px;display:grid;gap:10px}
+.result small{color:var(--mute);display:block}
+.result .g{font:800 30px/1.05 "Saira Condensed",sans-serif;color:var(--rust)}
+.result .r{font:600 21px/1.2 "Saira Condensed",sans-serif;color:var(--frost);min-height:1.2em}
+.result .d{color:var(--mute);font-size:15px}
+.result.hide{display:none}
+.lists{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.list h3{font-size:24px;margin-bottom:8px}
+.list ul{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list li span{flex:1}
+.list li em{display:block;color:var(--mute);font-style:normal;font-size:14px}
+.del{display:none;flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mute);font-size:22px;line-height:1}
+.admin .del{display:block}
+.add{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+.admin .add{display:flex}
+.add input{flex:1 1 160px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;font-size:16px}
+.add button{min-height:44px;border-radius:10px;border:0;background:var(--ice);color:#0c1620;font-weight:600;padding:0 16px}
+.hist{color:var(--mute);font-size:15px;padding-left:18px}
+.soon{background:var(--panel);border:2px dashed var(--line);border-radius:14px;padding:28px 18px;text-align:center;color:var(--mute);margin-top:16px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav a{display:grid;justify-items:center;gap:2px;color:var(--mute);text-decoration:none;font:600 13px/1.1 Barlow,sans-serif;padding:6px 2px;min-height:52px;border-radius:10px;text-align:center}
+nav a svg{width:24px;height:24px}
+nav a.cur{color:var(--rust);background:color-mix(in srgb,var(--rust) 12%,transparent)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(92vw,380px);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog form{display:grid;gap:12px}
+dialog input{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;font-size:18px;letter-spacing:.1em}
+dialog .row{display:flex;gap:8px;justify-content:flex-end}
+dialog .row button{min-height:44px;border-radius:10px;padding:0 16px;border:1px solid var(--line);background:none;color:var(--ink)}
+dialog .row button.go{background:var(--rust);border-color:var(--rust);color:#fff}
+#msg{color:var(--rust);min-height:1.3em;margin:0;font-size:15px}
+.note{font-size:13px;color:var(--mute);margin-top:22px}
+
+.bar2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{min-height:44px;border-radius:10px;border:0;background:var(--rust);color:#fff;font-weight:600;padding:0 16px;box-shadow:0 3px 0 var(--rust2)}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.onlyadmin{display:none}.admin .onlyadmin{display:inline-block}
+.filter{display:flex;gap:6px}
+.filter button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);padding:0 14px}
+.filter button.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));margin-top:14px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;flex-direction:column;border-radius:14px;padding:7px;background:linear-gradient(150deg,#e8794a,#a43a12 55%,#5e1f08);box-shadow:0 6px 16px rgba(0,0,0,.45);color:#fff}
+.card.ask{background:linear-gradient(150deg,#d8eeff,#5f97c4 55%,#2a4f70)}
+.card:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+.card .in{background:#15171a;border-radius:9px;overflow:hidden;display:flex;flex-direction:column;flex:1}
+.card .ph{aspect-ratio:4/3.4;background:#2a2e34;position:relative}
+.card .ph img,.card .ph svg{width:100%;height:100%;object-fit:cover;display:block}
+.card .ovr{position:absolute;left:6px;top:6px;background:#111;border:2px solid #ffd200;color:#ffd200;border-radius:8px;font:800 22px/1 "Saira Condensed",sans-serif;padding:4px 6px 2px;text-align:center}
+.card .ovr small{display:block;font-size:10px;letter-spacing:.04em}
+.card .tag{position:absolute;right:6px;bottom:6px;background:var(--plate);color:#111;border:2px solid #111;border-radius:4px;font:800 13px/1 "Saira Condensed",sans-serif;padding:3px 6px 1px}
+.card .tx{padding:8px 9px 10px;display:grid;gap:3px}
+.card .nk{font:800 20px/1 "Saira Condensed",sans-serif;color:#ffd200}
+.card.ask .nk{color:var(--frost)}
+.card .nm{font-size:14px;color:#c9d0d7}
+.card .st{display:grid;gap:4px;margin-top:5px}
+.st div{display:grid;grid-template-columns:5.2em minmax(0,1fr) 2em;align-items:center;gap:6px;font-size:13px;color:#c9d0d7}
+.st i{height:7px;border-radius:4px;background:#2f343b;overflow:hidden}
+.st i b{display:block;height:100%;background:linear-gradient(90deg,#ffd200,#e8794a)}
+.st span{text-align:right;font-weight:600;color:#fff}
+.role{display:inline-block;margin-top:6px;background:var(--frost);color:#0c1620;border-radius:999px;padding:2px 10px;font-weight:600;font-size:14px;justify-self:start}
+#big{width:min(94vw,420px);padding:0;background:none;border:0;overflow:visible}
+#big .card{cursor:default;width:100%}
+#big .nk{font-size:32px}#big .nm{font-size:16px}#big .st div{font-size:15px}
+#big .mer{color:#c9d0d7;font-size:15px;border-top:1px solid #2f343b;padding-top:8px;margin-top:6px}
+#big .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#ed form{gap:10px}
+#ed label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+#ed input,#ed select,#ed textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;font:16px Barlow,sans-serif;letter-spacing:0}
+#ed input[type=range]{padding:0;accent-color:var(--rust)}
+#ed .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#ed{max-height:90vh}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+#status{background:#5e1f08;color:#fff;border-radius:10px;padding:10px 14px;margin:0 0 12px;display:none}#status.on{display:block}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<header>
+  <div class="plate" aria-label="940-cupen"><b>S</b><span>940·CUPEN</span></div>
+  <button id="adminBtn" type="button">Arrangör</button>
+</header>
+<main>
+  <p id="status" role="alert"></p>
+  <section data-view="hjulet">
+    <h1>Grenhjulet</h1>
+    <p class="lead">Stannat på en parkering? Snurra fram en lek och en extraregel som ingen kan förhandla bort.</p>
+    <div class="wheelbox">
+      <canvas id="wheel" aria-label="Hjul med utmaningar"></canvas>
+      <div class="pin" aria-hidden="true"></div>
+      <div class="hub" aria-hidden="true">940</div>
+    </div>
+    <button id="spin" type="button">Snurra hjulet</button>
+    <div class="result hide" id="result" aria-live="polite">
+      <div><small>Dagens utmaning</small><div class="g" id="rg"></div><div class="d" id="rd"></div></div>
+      <div><small>Extraregel</small><div class="r" id="rr"></div></div>
+    </div>
+    <h2>Senaste snurren</h2>
+    <ol class="hist" id="hist"></ol>
+    <h2>Utmaningar och regler</h2>
+    <div class="lists" id="lists">
+      <div class="list"><h3>Utmaningar</h3><ul id="gList"></ul>
+        <form class="add" id="gAdd"><input id="gName" placeholder="Ny utmaning" maxlength="40" required><input id="gDesc" placeholder="Kort förklaring" maxlength="120"><button>Lägg till</button></form></div>
+      <div class="list"><h3>Extraregler</h3><ul id="rList"></ul>
+        <form class="add" id="rAdd"><input id="rName" placeholder="Ny regel" maxlength="80" required><button>Lägg till</button></form></div>
+    </div>
+    <p class="note">Alla ser samma hjul och samma snurrar. Logga in som arrangör för att ändra utmaningar och regler.</p>
+  </section>
+  <section data-view="forare">
+    <h1>Förarkort</h1>
+    <p class="lead">Samlarkort över hela gänget. Tryck på ett kort för att se det i stort format.</p>
+    <div class="bar2"><div class="filter" id="flt"><button data-f="alla" class="cur">Alla</button><button data-f="forare">Förare</button><button data-f="askadare">Åskådare</button></div>
+      <button class="btn onlyadmin" id="newCard" type="button">Nytt kort</button></div>
+    <div class="cards" id="cards"></div>
+    <p class="note">Korten från start är påhittade exempel. Logga in som arrangör för att byta ut dem.</p>
+  </section>
+  <section data-view="tavlan"><h1>Livetavlan</h1><div class="soon">Kommer i del 3.</div></section>
+  <section data-view="tippning"><h1>Tippningen</h1><div class="soon">Kommer i del 4.</div></section>
+  <section data-view="shame"><h1>Hall of Shame</h1><div class="soon">Kommer i del 5.</div></section>
+</main>
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm">
+  <h3 style="font-size:26px">Arrangörskod</h3>
+  <input id="code" type="password" autocomplete="off" aria-label="Arrangörskod">
+  <p id="msg"></p>
+  <div class="row"><button type="button" id="cancel">Avbryt</button><button class="go">Logga in</button></div>
+</form></dialog>
+<dialog id="big"></dialog>
+<dialog id="ed"><form id="edForm">
+  <h3 style="font-size:26px" id="edT">Nytt kort</h3>
+  <label>Typ<select id="fTyp"><option value="forare">Förare</option><option value="askadare">Åskådare</option></select></label>
+  <div class="two"><label>Namn<input id="fNamn" required maxlength="40"></label><label>Smeknamn<input id="fSmek" maxlength="30"></label></div>
+  <label>Bild<input id="fBild" type="file" accept="image/*"></label>
+  <div class="two drv"><label>Bilens namn<input id="fBil" maxlength="30"></label><label>Årsmodell<input id="fAr" inputmode="numeric" maxlength="4"></label></div>
+  <label>Meriter<textarea id="fMer" rows="2" maxlength="160"></textarea></label>
+  <label class="drv">Sladdvinkel <b id="vV"></b><input type="range" id="fV" min="0" max="100"></label>
+  <label class="drv">Rostnivå <b id="vR"></b><input type="range" id="fR" min="0" max="100"></label>
+  <label>Självförtroende <b id="vM"></b><input type="range" id="fM" min="0" max="100"></label>
+  <div class="row"><button type="button" id="edX">Avbryt</button><button class="go">Spara</button></div>
+</form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
